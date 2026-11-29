@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>羽球社分帳頁 驗收檢查</title>
+<style>
+  :root{
+    --bg:#f5f7f3;--card:#fff;--ink:#1e2a23;--muted:#6d7c72;--line:#e2e8e1;
+    --ok:#1f8a70;--ok-bg:#e9f5f0;--bad:#d34545;--bad-bg:#fdecec;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.6}
+  .wrap{max-width:960px;margin:0 auto;padding:26px 18px 70px}
+  h1{font-size:23px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:0 8px 26px rgba(30,42,35,.06)}
+  .status{font-weight:700;font-size:14px;padding:8px 12px;border-radius:10px;display:inline-block;margin-bottom:12px}
+  .status.ok{background:var(--ok-bg);color:var(--ok)}
+  .status.bad{background:var(--bad-bg);color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:12px;background:#fafbf9}
+  tr:last-child td{border-bottom:0}
+  .pass{color:var(--ok);font-weight:700}
+  .fail{color:var(--bad);font-weight:700}
+  code{background:#f2f5f1;padding:2px 6px;border-radius:6px;font-size:12px}
+  input[type=file]{margin-top:10px}
+  .summary{font-size:15px;font-weight:700}
+  .summary.ok{color:var(--ok)}
+  .summary.bad{color:var(--bad)}
+  #testFrame{position:absolute;left:-9999px;width:800px;height:600px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>羽球社分帳頁 驗收檢查 🧪</h1>
+  <p class="sub">這支檢查程式會讀取同資料夾的 <code>index.html</code>，用頁面裡的真正計算函式驗證 7 種金額情境，並實際操作「計算紀錄」清單。</p>
+
+  <div class="card">
+    <div id="loadState" class="status">準備讀取 index.html…</div>
+    <div id="filePick" hidden>
+      <div>瀏覽器不允許自動讀取同資料夾檔案，請手動選擇 <code>index.html</code>：</div>
+      <input type="file" id="fileInput" accept=".html,text/html">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin:0 0 10px;font-size:17px">金額計算驗收</h2>
+    <table>
+      <thead><tr><th>#</th><th>情境</th><th>預期（你確認的答案）</th><th>實際</th><th>結果</th></tr></thead>
+      <tbody id="amountBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2 style="margin:0 0 10px;font-size:17px">計算紀錄功能驗收</h2>
+    <table>
+      <thead><tr><th>#</th><th>檢查項目</th><th>結果</th><th>細節</th></tr></thead>
+      <tbody id="logBody"></tbody>
+    </table>
+  </div>
+
+  <div id="final" class="card summary">等待檢查…</div>
+</div>
+
+<iframe id="testFrame" title="測試用頁面"></iframe>
+
+<script>
+(function(){
+  'use strict';
+  var $ = function(id){ return document.getElementById(id); };
+
+  // 這 7 組預期值全部来自使用者逐題確認的答案
+  var CASES = [
+    {
+      name:'整除平分（含球數不計費）',
+      fee:2400, balls:12, discount:0,
+      attendees:[
+        {name:'A',isNew:false},{name:'B',isNew:false},{name:'C',isNew:false},
+        {name:'D',isNew:false},{name:'E',isNew:false},{name:'F',isNew:false}
+      ],
+      expect:{normal:400,newbie:null,total:2400,diff:0,ignored:false}
+    },
+    {
+      name:'不整除平分（無條件進位、多收）',
+      fee:2400, discount:0,
+      attendees:[
+        {name:'A',isNew:false},{name:'B',isNew:false},{name:'C',isNew:false},
+        {name:'D',isNew:false},{name:'E',isNew:false},{name:'F',isNew:false},{name:'G',isNew:false}
+      ],
+      expect:{normal:343,newbie:null,total:2401,diff:1,ignored:false}
+    },
+    {
+      name:'單人出席',
+      fee:2400, discount:0,
+      attendees:[{name:'A',isNew:false}],
+      expect:{normal:2400,newbie:null,total:2400,diff:0,ignored:false}
+    },
+    {
+      name:'有新人但優惠 0',
+      fee:2400, discount:0,
+      attendees:[
+        {name:'A',isNew:true},{name:'B',isNew:false},{name:'C',isNew:false},
+        {name:'D',isNew:false},{name:'E',isNew:false},{name:'F',isNew:false}
+      ],
+      expect:{normal:400,newbie:400,total:2400,diff:0,ignored:false}
+    },
+    {
+      name:'新人優惠 100（差額由一般社員吸收）',
+      fee:2400, discount:100,
+      attendees:[
+        {name:'A',isNew:true},{name:'B',isNew:false},{name:'C',isNew:false},
+        {name:'D',isNew:false},{name:'E',isNew:false},{name:'F',isNew:false},{name:'G',isNew:false}
+      ],
+      expect:{normal:360,newbie:243,total:2403,diff:3,ignored:false}
+    },
+    {
+      name:'全部新人又有優惠（優惠忽略）',
+      fee:2400, discount:100,
+      attendees:[
+        {name:'A',isNew:true},{name:'B',isNew:true},{name:'C',isNew:true},
+        {name:'D',isNew:true},{name:'E',isNew:true},{name:'F',isNew:true},{name:'G',isNew:true}
+      ],
+      expect:{normal:null,newbie:343,total:2401,diff:1,ignored:true}
+    },
+    {
+      name:'優惠 400 大於基礎（新人付 0）',
+      fee:2400, discount:400,
+      attendees:[
+        {name:'A',isNew:true},{name:'B',isNew:false},{name:'C',isNew:false},
+        {name:'D',isNew:false},{name:'E',isNew:false},{name:'F',isNew:false},{name:'G',isNew:false}
+      ],
+      expect:{normal:400,newbie:0,total:2400,diff:0,ignored:false}
+    }
+  ];
+
+  function payOf(r,isNew){
+    var p = r.people.filter(function(x){return x.isNew===isNew;});
+    return p.length ? p[0].amount : null;
+  }
+  function eq(a,b){ return a===b; }
+  function showAmount(i,ok,actual,expected,detail){
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td>'+(i+1)+'</td><td></td><td></td><td></td><td class="'+(ok?'pass':'fail')+'">'+(ok?'通過':'失敗')+'</td>';
+    tr.children[1].textContent=CASES[i].name;
+    tr.children[2].textContent=detail;
+    tr.children[3].textContent=actual;
+    $('amountBody').appendChild(tr);
+  }
+  function addLogRow(name,ok,detail){
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td></td><td></td><td class="'+(ok?'pass':'fail')+'">'+(ok?'通過':'失敗')+'</td><td></td>';
+    tr.children[0].textContent=$('logBody').children.length+1;
+    tr.children[1].textContent=name;
+    tr.children[3].textContent=detail;
+    $('logBody').appendChild(tr);
+  }
+
+  function runAmountTests(compute){
+    var pass=0;
+    CASES.forEach(function(c,i){
+      var r=compute(c.fee,c.attendees,c.discount);
+      var n=payOf(r,false), b=payOf(r,true);
+      var actual='一般 '+n+' / 新人 '+b+' / 合計 '+r.totalCollected+' / 差額 '+r.diff+' / 忽略 '+r.ignored;
+      var expected='一般 '+c.expect.normal+' / 新人 '+c.expect.newbie+' / 合計 '+c.expect.total+' / 差額 '+c.expect.diff+' / 忽略 '+c.expect.ignored;
+      var ok = eq(n,c.expect.normal)&&eq(b,c.expect.newbie)&&eq(r.totalCollected,c.expect.total)&&eq(r.diff,c.expect.diff)&&eq(r.ignored,c.expect.ignored);
+      showAmount(i,ok,actual,expected,expected);
+      if(ok) pass++;
+    });
+    return pass;
+  }
+
+  function setVal(doc,id,val){
+    var el=doc.getElementById(id);
+    el.value=val;
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function addNames(doc,names){
+    var el=doc.getElementById('nameInput');
+    el.value=names;
+    el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  }
+  function firstNewCheckbox(doc){
+    return doc.querySelector('[data-act="new"]');
+  }
+  function waitFrameLoad(iframe){
+    return new Promise(function(resolve){
+      iframe.addEventListener('load',function(){ resolve(); },{once:true});
+    });
+  }
+  function frameLoad(html){
+    var iframe=$('testFrame');
+    var p=waitFrameLoad(iframe);
+    iframe.srcdoc=html;
+    return p;
+  }
+
+  async function runLogTests(html){
+    var iframe=$('testFrame');
+    await frameLoad(html);
+    var doc=iframe.contentDocument;
+    var win=iframe.contentWindow;
+    if(!doc || !doc.getElementById('logBtn')){
+      addLogRow('載入頁面',false,'無法取得測試頁面 DOM');
+      return 0;
+    }
+    addLogRow('載入頁面',true,'iframe 成功載入 index.html');
+
+    try {
+      // 第一筆：7 人、1 新人、優惠 100 → 一般 360 / 新人 243
+      setVal(doc,'venueFee','2400');
+      setVal(doc,'discount','100');
+      addNames(doc,'阿哲,美玲,小豪,嘉明,阿賢,育仁,思琪');
+      var cb=firstNewCheckbox(doc);
+      if(cb){ cb.checked=true; cb.dispatchEvent(new Event('change',{bubbles:true})); }
+      doc.getElementById('logBtn').click();
+      var t1=doc.getElementById('logList').innerText;
+      var ok1=/一般 6 人/.test(t1)&&/\$360/.test(t1)&&/新人 1 人/.test(t1)&&/\$243/.test(t1);
+      addLogRow('第一筆金額與人數',ok1,t1.replace(/\n/g,' | '));
+
+      // 第二筆：不同金額，驗證新的排最上面
+      setVal(doc,'venueFee','1000');
+      setVal(doc,'discount','0');
+      doc.getElementById('clearNamesBtn') && (function(){
+        var b=doc.getElementById('clearNamesBtn');
+        win.confirm=function(){return true;};
+        b.click();
+      })();
+      addNames(doc,'甲,乙,丙');
+      doc.getElementById('logBtn').click();
+      var lines=doc.getElementById('logList').innerText.split('\n').filter(function(x){return /\d{4}\/\d{2}\/\d{2}/.test(x);});
+      var ok2=lines.length===2 && /\$334/.test(doc.getElementById('logList').innerText);
+      addLogRow('新的排最上面且有兩筆',ok2,'日期列數='+lines.length+'；內容='+doc.getElementById('logList').innerText.replace(/\n/g,' | '));
+
+      // 重新載入（srcdoc 重設）後還在
+      await frameLoad(html);
+      doc=iframe.contentDocument;
+      var t3=doc.getElementById('logList').innerText;
+      var ok3=/\$334/.test(t3)&&/\$243/.test(t3);
+      addLogRow('關掉再開清單還在',ok3,t3.replace(/\n/g,' | '));
+
+      // 清除紀錄
+      win=iframe.contentWindow;
+      win.confirm=function(){return true;};
+      doc.getElementById('clearLogBtn').click();
+      var t4=doc.getElementById('logList').innerText;
+      var ok4=/還沒有紀錄/.test(t4);
+      addLogRow('清除紀錄',ok4,t4.replace(/\n/g,' | '));
+      return 1 + ok1 + ok2 + ok3 + ok4;
+    } catch(e) {
+      addLogRow('執行過程',false,String(e));
+      return 0;
+    }
+  }
+
+  function extractCompute(html){
+    var m1=html.match(/function ceilInt\([^)]*\)\s*\{[\s\S]*?\n  \}/);
+    var m2=html.match(/function compute\([^)]*\)\s*\{[\s\S]*?\n  \}/);
+    if(!m1||!m2) throw new Error('找不到 ceilInt 或 compute 函式');
+    var src=m1[0]+'\n'+m2[0]+'\nreturn compute;';
+    return new Function(src)();
+  }
+
+  var DATA_KEYS=['badminton_calc_log_v1','badminton_split_v1'];
+
+  function backupData(){
+    var b={};
+    DATA_KEYS.forEach(function(k){
+      try { b[k]=localStorage.getItem(k); localStorage.removeItem(k); } catch(e){ b[k]=null; }
+    });
+    return b;
+  }
+  function restoreData(b){
+    DATA_KEYS.forEach(function(k){
+      try {
+        if(b[k]===null) localStorage.removeItem(k);
+        else localStorage.setItem(k,b[k]);
+      } catch(e){}
+    });
+  }
+
+  async function start(html){
+    $('loadState').className='status ok';
+    $('loadState').textContent='已讀取 index.html（'+html.length+' 字元）· 測試期間會暫存並還原你的紀錄';
+
+    var backup=backupData();
+    var amountPass=0;
+    try {
+      amountPass=runAmountTests(extractCompute(html));
+    } catch(e){
+      $('amountBody').innerHTML='<tr><td colspan="5" class="fail">無法解析計算函式：'+e.message+'</td></tr>';
+    }
+    var logPass=0;
+    try { logPass=await runLogTests(html); }
+    finally { restoreData(backup); }
+
+    var total=CASES.length+5;
+    var pass=amountPass+logPass;
+    var final=$('final');
+    final.className='card summary '+(pass===total?'ok':'bad');
+    final.textContent='檢查完成：'+pass+' / '+total+' 項通過'+(pass===total?' ✅ 全部通過':' ❌ 有失敗項目，請看上表')+'（你原有的紀錄已還原）';
+  }
+
+  function pickFile(){
+    $('filePick').hidden=false;
+    $('loadState').className='status bad';
+    $('loadState').textContent='請選擇 index.html';
+    $('fileInput').addEventListener('change',function(e){
+      var f=e.target.files[0];
+      if(!f) return;
+      var reader=new FileReader();
+      reader.onload=function(){ start(String(reader.result)); };
+      reader.readAsText(f);
+    });
+  }
+
+  fetch('index.html').then(function(r){
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.text();
+  }).then(start).catch(pickFile);
+})();
+</script>
+</body>
+</html>
