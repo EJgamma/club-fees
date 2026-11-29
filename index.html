@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>羽球社分帳小幫手</title>
+<style>
+  :root{
+    --bg:#f5f7f3;
+    --card:#ffffff;
+    --ink:#1e2a23;
+    --muted:#6d7c72;
+    --line:#e2e8e1;
+    --primary:#1f8a70;
+    --primary-dark:#176b56;
+    --soft:#e9f5f0;
+    --accent:#f08a5d;
+    --danger:#d34545;
+    --shadow:0 8px 26px rgba(30,42,35,.07);
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,-apple-system,sans-serif;
+    line-height:1.55;
+  }
+  button,input,textarea{font:inherit}
+  button{cursor:pointer}
+  .app{max-width:1080px;margin:0 auto;padding:26px 18px 70px}
+
+  /* 頂列 */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .logo{
+    width:52px;height:52px;border-radius:15px;background:var(--soft);
+    display:grid;place-items:center;font-size:27px;box-shadow:inset 0 0 0 1px #d6ebe1;
+  }
+  .brand h1{margin:0;font-size:24px;letter-spacing:.4px}
+  .brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+  .top-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+  /* 按鈕 */
+  .btn{
+    border:1px solid var(--line);background:#fff;color:var(--ink);
+    padding:9px 15px;border-radius:10px;font-weight:600;font-size:14px;
+    transition:.15s ease;white-space:nowrap;
+  }
+  .btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(30,42,35,.09)}
+  .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn.primary:hover{background:var(--primary-dark)}
+  .btn.ghost{background:transparent}
+  .btn.link{border:0;background:none;padding:4px 6px;color:var(--muted);font-weight:500}
+  .btn.link:hover{color:var(--primary);box-shadow:none}
+  .btn.link.danger:hover{color:var(--danger)}
+  .btn.small{padding:6px 11px;font-size:13px}
+  .btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+
+  /* 分頁 */
+  .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:22px;flex-wrap:wrap}
+  .tab{
+    border:0;background:none;padding:11px 16px;border-radius:10px 10px 0 0;
+    color:var(--muted);font-weight:600;font-size:15px;margin-bottom:-1px;
+    border-bottom:3px solid transparent;
+  }
+  .tab:hover{color:var(--ink);background:#eef2ed}
+  .tab.active{color:var(--primary);border-bottom-color:var(--primary);background:#fff}
+  .pill{
+    display:inline-block;background:var(--soft);color:var(--primary-dark);
+    border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;margin-left:6px;
+  }
+  .pill.neutral{background:#f0f2ef;color:var(--muted)}
+  .pill.warn{background:#fff1e8;color:#c4652f}
+
+  /* 版面 */
+  .panel{display:none}
+  .panel.active{display:block;animation:fade .2s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .grid{display:grid;gap:18px}
+  .grid.two{grid-template-columns:1fr 1fr}
+  @media(max-width:820px){.grid.two{grid-template-columns:1fr}}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:22px;box-shadow:var(--shadow);margin-bottom:18px;
+  }
+  .grid.two .card{margin-bottom:0}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+  .card h2{margin:0;font-size:17px}
+  .field{margin-bottom:15px;min-width:0}
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:520px){.field-row{grid-template-columns:1fr}}
+  label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+  .hint{font-weight:400;color:var(--muted);font-size:12px}
+  .req{color:var(--accent)}
+  input[type=text],input[type=number],input[type=date],textarea{
+    width:100%;border:1px solid var(--line);background:#fbfcfa;color:var(--ink);
+    border-radius:10px;padding:10px 12px;outline:none;transition:.15s;
+  }
+  input:focus,textarea:focus{border-color:var(--primary);background:#fff;box-shadow:0 0 0 3px var(--soft)}
+  textarea{resize:vertical}
+  .input-prefix,.input-suffix{position:relative}
+  .input-prefix span,.input-suffix span{
+    position:absolute;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;
+  }
+  .input-prefix span{left:13px}
+  .input-suffix span{right:13px}
+  .input-prefix input{padding-left:28px}
+  .input-suffix input{padding-right:42px}
+  .help{display:block;color:var(--muted);font-size:12px;margin-top:6px;line-height:1.5}
+
+  /* 出席者 */
+  .add-row{display:flex;gap:8px}
+  .add-row input{flex:1}
+  .chips{
+    display:flex;flex-wrap:wrap;gap:9px;margin-top:14px;min-height:48px;align-content:flex-start;
+  }
+  .chips.empty{
+    align-items:center;justify-content:center;color:var(--muted);font-size:13px;
+    background:#fafbf9;border:1px dashed var(--line);border-radius:12px;
+  }
+  .chip{
+    display:flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);
+    border-radius:999px;padding:5px 11px 5px 6px;box-shadow:0 2px 6px rgba(30,42,35,.04);
+  }
+  .chip.is-new{border-color:#f3c4a8;background:#fff9f5}
+  .chip-remove{
+    width:22px;height:22px;border:0;border-radius:50%;background:#f0f2ef;color:var(--muted);
+    display:grid;place-items:center;font-size:15px;line-height:1;
+  }
+  .chip-remove:hover{background:#ffe6e6;color:var(--danger)}
+  .chip-name{font-weight:600;font-size:14px}
+  .chip-new{display:flex;align-items:center;gap:4px;margin:0;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap}
+  .chip-new input{accent-color:var(--accent);width:14px;height:14px;margin:0}
+  .chip.is-new .chip-new{color:#c4652f}
+  .chip-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .mini-check{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:500;color:var(--muted)}
+  .mini-check input{accent-color:var(--primary)}
+
+  /* 試算結果 */
+  .result-card{border-color:#cfe4da}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+  @media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:#f7faf7;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat .k{font-size:12px;color:var(--muted)}
+  .stat .v{font-size:20px;font-weight:800;margin-top:2px}
+  .stat.hl{background:var(--soft);border-color:#cfe4da}
+  .stat.hl .v{color:var(--primary-dark)}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line)}
+  th{font-size:12px;color:var(--muted);font-weight:700;background:#fafbf9}
+  td.num,th.num{text-align:right}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:#fafcf9}
+  .amount{font-weight:800;color:var(--primary-dark)}
+  .empty-state{text-align:center;color:var(--muted);padding:30px 10px;font-size:14px}
+  .notice{
+    background:#fff7ed;border:1px solid #f3d3b5;color:#9a5326;
+    border-radius:10px;padding:10px 13px;font-size:13px;margin-top:14px;
+  }
+  .edit-banner{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    background:#fff7ed;border:1px solid #f3d3b5;color:#9a5326;
+    border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:13px;
+  }
+  .rules{font-size:13px;color:var(--muted)}
+  .rules summary{cursor:pointer;font-weight:600;color:var(--ink)}
+  .rules ul{margin:10px 0 0;padding-left:20px}
+  .rules li{margin:4px 0}
+
+  /* 歷史 */
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+  .toolbar input[type=text]{max-width:280px}
+  .toolbar .spacer{flex:1}
+  .record{border:1px solid var(--line);border-radius:14px;background:#fff;margin-bottom:12px;overflow:hidden;box-shadow:var(--shadow)}
+  .record summary{
+    list-style:none;cursor:pointer;padding:15px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  }
+  .record summary::-webkit-details-marker{display:none}
+  .record summary:hover{background:#fafcf9}
+  .record .rec-title{font-weight:800;font-size:15px}
+  .record .rec-date{color:var(--muted);font-size:12px}
+  .record .rec-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .record .rec-money{font-weight:800;color:var(--primary-dark);font-size:16px}
+  .record .arrow{color:var(--muted);transition:.2s;font-size:12px}
+  .record[open] .arrow{transform:rotate(90deg)}
+  .record-body{padding:0 18px 18px;border-top:1px solid var(--line)}
+  .rec-meta{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+  .rec-actions{display:flex;gap:8px;margin-top:12px}
+  .note-line{font-size:13px;color:var(--muted);margin-top:10px}
+
+  /* 每人累計 */
+  .person-list{display:flex;flex-direction:column;gap:10px}
+  .person{
+    background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:var(--shadow);
+  }
+  .person summary{list-style:none;cursor:pointer;padding:13px 16px;display:flex;align-items:center;gap:12px}
+  .person summary::-webkit-details-marker{display:none}
+  .person summary:hover{background:#fafcf9}
+  .avatar{
+    width:34px;height:34px;border-radius:10px;background:var(--soft);color:var(--primary-dark);
+    display:grid;place-items:center;font-weight:800;font-size:14px;flex:0 0 auto;
+  }
+  .pname{font-weight:700;flex:1;min-width:0}
+  .pname small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+  .pweeks{color:var(--muted);font-size:13px}
+  .pamount{font-size:17px;color:var(--primary-dark);white-space:nowrap}
+  .person-body{border-top:1px solid var(--line);padding:12px 16px}
+  .week-line{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
+  .week-line:last-child{border-bottom:0}
+  .week-line span:first-child{color:var(--muted)}
+
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:26px}
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);
+    background:#1e2a23;color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;
+    box-shadow:0 10px 30px rgba(0,0,0,.2);opacity:0;pointer-events:none;transition:.25s;z-index:99;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">🏸</div>
+      <div>
+        <h1>羽球社分帳小幫手</h1>
+        <p>不用一筆一筆記，填總數就自動算每人要付多少</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost" id="exportBtn">匯出備份</button>
+      <button class="btn ghost" id="importBtn">匯入備份</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden="">
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="主要功能">
+    <button class="tab active" data-tab="new">新增本週</button>
+    <button class="tab" data-tab="history">歷史紀錄 <span class="pill" id="historyCount">0</span></button>
+    <button class="tab" data-tab="summary">每人累計</button>
+  </nav>
+
+  <main>
+    <!-- 新增本週 -->
+    <section class="panel active" id="tab-new">
+      <div id="editBanner" class="edit-banner" hidden="">
+        <span>目前正在編輯：<strong id="editTitle"></strong></span>
+        <button class="btn link" id="cancelEditBtn">取消編輯</button>
+      </div>
+
+      <div class="grid two">
+        <div class="card">
+          <div class="card-head"><h2>這週的支出</h2></div>
+          <div class="field">
+            <label for="dateInput">日期</label>
+            <input type="date" id="dateInput">
+          </div>
+          <div class="field">
+            <label for="weekLabel">週次／標題 <span class="hint">選填</span></label>
+            <input type="text" id="weekLabel" placeholder="例：11 月第 3 週">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="venueFee">場地費總額 <span class="req">*</span></label>
+              <div class="input-prefix"><span>$</span><input type="number" id="venueFee" min="0" step="1" placeholder="例如 2400"></div>
+            </div>
+            <div class="field">
+              <label for="balls">球數 <span class="hint">只記錄不計費</span></label>
+              <div class="input-suffix"><input type="number" id="balls" min="0" step="1" placeholder="例如 12"><span>顆</span></div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="discount">新人優惠（元／人） <span class="hint">預設 0</span></label>
+            <div class="input-prefix"><span>$</span><input type="number" id="discount" min="0" step="1" value="0"></div>
+            <small class="help">有勾「新人」的人每人可扣這筆錢，差額由其他出席者分攤。目前沒有優惠就保持 0，日後想用再填。</small>
+          </div>
+          <div class="field">
+            <label for="note">備註 <span class="hint">選填</span></label>
+            <textarea id="note" rows="2" placeholder="例：晚上 7–9 點，B 場地"></textarea>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>出席社員</h2>
+            <span class="pill" id="attendeeCount">0 人</span>
+          </div>
+          <div class="add-row">
+            <input type="text" id="nameInput" placeholder="輸入名字，按 Enter 加入">
+            <button class="btn primary" id="addNameBtn">加入</button>
+          </div>
+          <small class="help">可一次貼上多個名字，用逗號、空格或換行分開。有來打的人都算，新人、來賓也算進分攤。</small>
+          <div id="chips" class="chips empty">還沒有人，先加入出席者吧 👆</div>
+          <div class="chip-actions">
+            <button class="btn link danger" id="clearNamesBtn">清空名單</button>
+            <label class="mini-check"><input type="checkbox" id="toggleAllNew"> 全部標為新人</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card result-card">
+        <div class="card-head">
+          <h2>試算結果</h2>
+          <button class="btn primary" id="saveBtn">儲存這週</button>
+        </div>
+        <div id="preview"><div class="empty-state">加入出席者後，這裡會自動顯示每個人要付多少 🧮</div></div>
+      </div>
+
+      <details class="rules">
+        <summary>計算規則小抄</summary>
+        <ul>
+          <li>每週只填「場地費總額」與「出席者」，場地費已含球，球數僅供記錄。</li>
+          <li>場地費 ÷ 出席人數＝每人基礎分攤，<strong>無條件進位到整數</strong>（例如 2400 ÷ 7 = 342.86 → 343）。</li>
+          <li>因為進位，大家加起來可能比場地費多一點，畫面會顯示多收的金額。</li>
+          <li>新人預設沒有優惠；若日後在「新人優惠」填金額，新人少付的錢會由其他出席者平均分攤。若全都標新人，優惠會自動忽略。</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- 歷史紀錄 -->
+    <section class="panel" id="tab-history">
+      <div class="card">
+        <div class="toolbar">
+          <input type="text" id="historySearch" placeholder="搜尋週次或社員名字">
+          <div class="spacer"></div>
+          <button class="btn link danger" id="clearAllBtn">清空全部資料</button>
+        </div>
+        <div id="historyList"><div class="empty-state">還沒有紀錄，去「新增本週」填第一筆吧 🏸</div></div>
+      </div>
+    </section>
+
+    <!-- 每人累計 -->
+    <section class="panel" id="tab-summary">
+      <div class="card">
+        <div class="card-head">
+          <h2>每人累計</h2>
+          <span class="pill neutral" id="summaryPeople">0 人</span>
+        </div>
+        <div id="summaryList"><div class="empty-state">存了紀錄之後，這裡會自動統計每個人總共付了多少 💰</div></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>資料只存在這台電腦的瀏覽器裡 · 記得偶爾按「匯出備份」儲存一份 🏸</footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite">備份檔已下載</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'badminton_split_v1';
+  var records = loadRecords();
+  var attendees = [];
+  var editingId = null;
+  var toastTimer;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var dateInput = $('dateInput');
+  var weekInput = $('weekLabel');
+  var feeInput = $('venueFee');
+  var ballsInput = $('balls');
+  var discountInput = $('discount');
+  var noteInput = $('note');
+  var nameInput = $('nameInput');
+  var chipsBox = $('chips');
+  var previewBox = $('preview');
+
+  function todayStr() {
+    var d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function money(n) {
+    return '$' + Number(n || 0).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+  }
+  function ceilInt(x) {
+    return Math.max(0, Math.ceil(x - 1e-9));
+  }
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+  function uid() {
+    return 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  }
+  function titleOf(r) {
+    return r.week || String(r.date || '').replace(/-/g, '/') || '未命名';
+  }
+  function niceDate(s) {
+    return String(s || '').replace(/-/g, '/');
+  }
+
+  function loadRecords() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      var data = JSON.parse(raw);
+      return Array.isArray(data) ? data.map(normalizeRecord) : [];
+    } catch (e) { return []; }
+  }
+  function saveRecords() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    } catch (e) {
+      toast('儲存失敗，瀏覽器可能關閉了本地儲存');
+    }
+  }
+
+  // 核心計算：場地費依出席人數平分，無條件進位；新人優惠差額由其他人吸收
+  function compute(fee, list, discount) {
+    var n = list.length;
+    if (!n) return null;
+    var base = ceilInt(fee / n);
+    var newbies = list.filter(function (a) { return a.isNew; });
+    var others = list.filter(function (a) { return !a.isNew; });
+    var newbiePay = base;
+    var otherPay = base;
+    var ignored = false;
+
+    if (newbies.length && discount > 0) {
+      if (!others.length) {
+        ignored = true;
+      } else {
+        newbiePay = ceilInt(base - discount);
+        var remaining = Math.max(0, fee - newbiePay * newbies.length);
+        otherPay = ceilInt(remaining / others.length);
+      }
+    }
+
+    var people = list.map(function (a) {
+      return { name: a.name, isNew: !!a.isNew, amount: a.isNew ? newbiePay : otherPay };
+    });
+    var collected = people.reduce(function (s, p) { return s + p.amount; }, 0);
+    return {
+      base: base,
+      people: people,
+      totalCollected: collected,
+      diff: collected - fee,
+      ignored: ignored
+    };
+  }
+
+  function normalizeRecord(r) {
+    r = r || {};
+    var list = Array.isArray(r.attendees) ? r.attendees.map(function (a) {
+      return { name: String((a && a.name) || '').trim(), isNew: !!(a && a.isNew) };
+    }).filter(function (a) { return a.name; }) : [];
+    var fee = Math.max(0, Number(r.fee) || 0);
+    var discount = Math.max(0, Number(r.discount) || 0);
+    var calc = compute(fee, list, discount) || { base: 0, people: [], totalCollected: 0, diff: 0, ignored: false };
+    var balls = (r.balls === null || r.balls === undefined || r.balls === '') ? null : Math.max(0, Number(r.balls) || 0);
+    return {
+      id: String(r.id || uid()),
+      date: String(r.date || todayStr()),
+      week: String(r.week || ''),
+      fee: fee,
+      balls: balls,
+      note: String(r.note || ''),
+      discount: discount,
+      attendees: list,
+      result: (r.result && Array.isArray(r.result.people)) ? r.result : calc,
+      createdAt: Number(r.createdAt) || Date.now(),
+      updatedAt: Number(r.updatedAt) || Date.now()
+    };
+  }
+
+  function currentForm() {
+    return {
+      date: dateInput.value || todayStr(),
+      week: weekInput.value.trim(),
+      fee: Math.max(0, Number(feeInput.value) || 0),
+      balls: ballsInput.value.trim() === '' ? null : Math.max(0, Number(ballsInput.value) || 0),
+      discount: Math.max(0, Number(discountInput.value) || 0),
+      note: noteInput.value.trim(),
+      attendees: attendees.map(function (a) { return { name: a.name, isNew: !!a.isNew }; })
+    };
+  }
+
+  /* ---------- 出席者 ---------- */
+  function renderChips() {
+    $('attendeeCount').textContent = attendees.length + ' 人';
+    $('toggleAllNew').checked = attendees.length > 0 && attendees.every(function (a) { return a.isNew; });
+    if (!attendees.length) {
+      chipsBox.className = 'chips empty';
+      chipsBox.textContent = '還沒有人，先加入出席者吧 👆';
+      return;
+    }
+    chipsBox.className = 'chips';
+    chipsBox.innerHTML = attendees.map(function (a, i) {
+      return '<span class="chip' + (a.isNew ? ' is-new' : '') + '">' +
+        '<button type="button" class="chip-remove" data-act="remove" data-i="' + i + '" aria-label="移除 ' + esc(a.name) + '">×</button>' +
+        '<span class="chip-name">' + esc(a.name) + '</span>' +
+        '<label class="chip-new"><input type="checkbox" data-act="new" data-i="' + i + '"' + (a.isNew ? ' checked' : '') + '> 新人</label>' +
+        '</span>';
+    }).join('');
+  }
+
+  function addNames(raw) {
+    var parts = String(raw).split(/[,，、;；\n\r\t ]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!parts.length) return;
+    var added = 0, dup = 0;
+    parts.forEach(function (name) {
+      if (attendees.some(function (a) { return a.name === name; })) { dup++; return; }
+      attendees.push({ name: name, isNew: false });
+      added++;
+    });
+    nameInput.value = '';
+    renderChips();
+    updatePreview();
+    if (dup) toast('已略過 ' + dup + ' 個重複的名字');
+    else if (added) toast('已加入 ' + added + ' 人');
+  }
+
+  chipsBox.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act="remove"]');
+    if (!btn) return;
+    attendees.splice(Number(btn.dataset.i), 1);
+    renderChips();
+    updatePreview();
+  });
+  chipsBox.addEventListener('change', function (e) {
+    var box = e.target.closest('[data-act="new"]');
+    if (!box) return;
+    attendees[Number(box.dataset.i)].isNew = box.checked;
+    renderChips();
+    updatePreview();
+  });
+  $('addNameBtn').addEventListener('click', function () { addNames(nameInput.value); });
+  nameInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); addNames(nameInput.value); }
+  });
+  $('clearNamesBtn').addEventListener('click', function () {
+    if (!attendees.length) return;
+    if (!confirm('確定清空這週的出席名單嗎？')) return;
+    attendees = [];
+    renderChips();
+    updatePreview();
+  });
+  $('toggleAllNew').addEventListener('change', function (e) {
+    var v = e.target.checked;
+    attendees.forEach(function (a) { a.isNew = v; });
+    renderChips();
+    updatePreview();
+  });
+
+  /* ---------- 試算 ---------- */
+  function updatePreview() {
+    var f = currentForm();
+    var r = compute(f.fee, f.attendees, f.discount);
+    if (!r) {
+      previewBox.innerHTML = '<div class="empty-state">加入出席者後，這裡會自動顯示每個人要付多少 🧮</div>';
+      return;
+    }
+    var html = '<div class="stats">' +
+      '<div class="stat"><div class="k">場地費</div><div class="v">' + money(f.fee) + '</div></div>' +
+      '<div class="stat"><div class="k">出席人數</div><div class="v">' + f.attendees.length + ' 人</div></div>' +
+      '<div class="stat"><div class="k">球數（不計費）</div><div class="v">' + (f.balls === null ? '—' : f.balls + ' 顆') + '</div></div>' +
+      '<div class="stat"><div class="k">每人基礎（進位）</div><div class="v">' + money(r.base) + '</div></div>' +
+      '<div class="stat hl"><div class="k">合計收取</div><div class="v">' + money(r.totalCollected) + '</div></div>' +
+      '<div class="stat"><div class="k">' + (r.diff >= 0 ? '較場地費多收' : '較場地費不足') + '</div><div class="v">' + money(Math.abs(r.diff)) + '</div></div>' +
+      '</div>';
+
+    html += '<div class="table-wrap"><table><thead><tr>' +
+      '<th>#</th><th>姓名</th><th>身分</th><th class="num">應付金額</th>' +
+      '</tr></thead><tbody>' +
+      r.people.map(function (p, i) {
+        return '<tr><td>' + (i + 1) + '</td><td>' + esc(p.name) + '</td><td>' +
+          (p.isNew ? '<span class="pill warn">新人</span>' : '<span class="pill neutral">一般</span>') +
+          '</td><td class="num amount">' + money(p.amount) + '</td></tr>';
+      }).join('') +
+      '</tbody></table></div>';
+
+    if (r.ignored) {
+      html += '<div class="notice">全部出席者都標為新人，沒有人可以分攤差額，因此這週的新人優惠已自動忽略。</div>';
+    }
+    previewBox.innerHTML = html;
+  }
+
+  ['input', 'change'].forEach(function (evt) {
+    ['dateInput', 'weekLabel', 'venueFee', 'balls', 'discount', 'note'].forEach(function (id) {
+      $(id).addEventListener(evt, updatePreview);
+    });
+  });
+
+  /* ---------- 分頁 ---------- */
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () { switchTab(tab.dataset.tab); });
+  });
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.tab === name);
+    });
+    document.querySelectorAll('.panel').forEach(function (p) {
+      p.classList.toggle('active', p.id === 'tab-' + name);
+    });
+    if (name === 'history') renderHistory();
+    if (name === 'summary') renderSummary();
+  }
+
+  /* ---------- 儲存 / 編輯 ---------- */
+  $('saveBtn').addEventListener('click', function () {
+    var f = currentForm();
+    if (!f.attendees.length) { toast('請先加入至少一位出席者'); switchTab('new'); return; }
+    if (feeInput.value.trim() === '') { toast('請填場地費總額'); feeInput.focus(); return; }
+
+    var result = compute(f.fee, f.attendees, f.discount);
+    var old = editingId ? records.filter(function (r) { return r.id === editingId; })[0] : null;
+    var rec = normalizeRecord({
+      id: editingId || uid(),
+      date: f.date,
+      week: f.week,
+      fee: f.fee,
+      balls: f.balls,
+      note: f.note,
+      discount: f.discount,
+      attendees: f.attendees,
+      result: result,
+      createdAt: old ? old.createdAt : Date.now(),
+      updatedAt: Date.now()
+    });
+    if (old) {
+      records = records.map(function (r) { return r.id === editingId ? rec : r; });
+    } else {
+      records.push(rec);
+    }
+    saveRecords();
+    resetForm();
+    switchTab('history');
+    toast(old ? '已更新這週紀錄' : '已儲存這週紀錄 🎉');
+  });
+
+  function resetForm() {
+    editingId = null;
+    $('editBanner').hidden = true;
+    $('editTitle').textContent = '';
+    $('saveBtn').textContent = '儲存這週';
+    dateInput.value = todayStr();
+    weekInput.value = '';
+    feeInput.value = '';
+    ballsInput.value = '';
+    discountInput.value = '0';
+    noteInput.value = '';
+    nameInput.value = '';
+    attendees = [];
+    renderChips();
+    updatePreview();
+  }
+  $('cancelEditBtn').addEventListener('click', function () {
+    resetForm();
+    switchTab('new');
+    toast('已取消編輯');
+  });
+
+  /* ---------- 歷史紀錄 ---------- */
+  function recordCard(r) {
+    var meta = [];
+    meta.push('<span class="pill">' + r.attendees.length + ' 人出席</span>');
+    if (r.balls !== null) meta.push('<span class="pill neutral">球 ' + r.balls + ' 顆</span>');
+    if (r.attendees.some(function (a) { return a.isNew; })) meta.push('<span class="pill warn">有新人</span>');
+
+    var rows = r.result.people.map(function (p, i) {
+      return '<tr><td>' + (i + 1) + '</td><td>' + esc(p.name) + '</td><td>' +
+        (p.isNew ? '<span class="pill warn">新人</span>' : '<span class="pill neutral">一般</span>') +
+        '</td><td class="num amount">' + money(p.amount) + '</td></tr>';
+    }).join('');
+
+    return '<details class="record">' +
+      '<summary>' +
+        '<span class="rec-title">' + esc(titleOf(r)) + '</span>' +
+        '<span class="rec-date">' + niceDate(r.date) + '</span>' +
+        '<span class="rec-right"><span class="rec-money">' + money(r.fee) + '</span>' +
+        '<span class="arrow">▶</span></span>' +
+      '</summary>' +
+      '<div class="record-body">' +
+        '<div class="rec-meta">' + meta.join('') + '</div>' +
+        '<div class="table-wrap"><table><thead><tr><th>#</th><th>姓名</th><th>身分</th><th class="num">實付</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div>' +
+        '<div class="note-line">場地費 ' + money(r.fee) + ' · 合計收取 ' + money(r.result.totalCollected) +
+          ' · ' + (r.result.diff >= 0 ? '多收 ' : '不足 ') + money(Math.abs(r.result.diff)) +
+          (r.note ? '<br>備註：' + esc(r.note) : '') + '</div>' +
+        '<div class="rec-actions">' +
+          '<button class="btn small" data-edit="' + esc(r.id) + '">編輯</button>' +
+          '<button class="btn small" data-del="' + esc(r.id) + '">刪除</button>' +
+        '</div>' +
+      '</div>' +
+    '</details>';
+  }
+
+  function renderHistory() {
+    $('historyCount').textContent = records.length;
+    var q = $('historySearch').value.trim().toLowerCase();
+    var list = records.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return b.createdAt - a.createdAt;
+    });
+    if (q) {
+      list = list.filter(function (r) {
+        var text = (titleOf(r) + ' ' + r.date + ' ' + r.note + ' ' +
+          r.attendees.map(function (a) { return a.name; }).join(' ')).toLowerCase();
+        return text.indexOf(q) !== -1;
+      });
+    }
+    $('historyList').innerHTML = list.length
+      ? list.map(recordCard).join('')
+      : '<div class="empty-state">' + (q ? '找不到符合的紀錄' : '還沒有紀錄，去「新增本週」填第一筆吧 🏸') + '</div>';
+  }
+
+  $('historySearch').addEventListener('input', renderHistory);
+  $('historyList').addEventListener('click', function (e) {
+    var editBtn = e.target.closest('[data-edit]');
+    var delBtn = e.target.closest('[data-del]');
+    if (editBtn) {
+      var r = records.filter(function (x) { return x.id === editBtn.dataset.edit; })[0];
+      if (!r) return;
+      editingId = r.id;
+      $('editBanner').hidden = false;
+      $('editTitle').textContent = titleOf(r);
+      $('saveBtn').textContent = '更新這週';
+      dateInput.value = r.date;
+      weekInput.value = r.week;
+      feeInput.value = r.fee;
+      ballsInput.value = r.balls === null ? '' : r.balls;
+      discountInput.value = r.discount;
+      noteInput.value = r.note;
+      attendees = r.attendees.map(function (a) { return { name: a.name, isNew: a.isNew }; });
+      renderChips();
+      updatePreview();
+      switchTab('new');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    if (delBtn) {
+      var target = records.filter(function (x) { return x.id === delBtn.dataset.del; })[0];
+      if (!target) return;
+      if (!confirm('確定刪除「' + titleOf(target) + '」這筆紀錄嗎？')) return;
+      records = records.filter(function (x) { return x.id !== delBtn.dataset.del; });
+      if (editingId === delBtn.dataset.del) resetForm();
+      saveRecords();
+      renderHistory();
+      toast('已刪除紀錄');
+    }
+  });
+  $('clearAllBtn').addEventListener('click', function () {
+    if (!records.length) return;
+    if (!confirm('確定清空全部 ' + records.length + ' 筆紀錄嗎？此動作無法復原。')) return;
+    records = [];
+    resetForm();
+    saveRecords();
+    renderHistory();
+    toast('已清空全部紀錄');
+  });
+
+  /* ---------- 每人累計 ---------- */
+  function renderSummary() {
+    var map = new Map();
+    records.forEach(function (r) {
+      (r.result.people || []).forEach(function (p) {
+        if (!map.has(p.name)) {
+          map.set(p.name, { name: p.name, count: 0, total: 0, newCount: 0, weeks: [] });
+        }
+        var e = map.get(p.name);
+        e.count++;
+        e.total += p.amount;
+        if (p.isNew) e.newCount++;
+        e.weeks.push({ title: titleOf(r), date: r.date, amount: p.amount, isNew: p.isNew });
+      });
+    });
+    var list = Array.from(map.values()).sort(function (a, b) {
+      return b.total - a.total || a.name.localeCompare(b.name, 'zh-Hant');
+    });
+    $('summaryPeople').textContent = list.length + ' 人';
+    if (!list.length) {
+      $('summaryList').innerHTML = '<div class="empty-state">存了紀錄之後，這裡會自動統計每個人總共付了多少 💰</div>';
+      return;
+    }
+    $('summaryList').innerHTML = '<div class="person-list">' + list.map(function (e) {
+      var lines = e.weeks.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).map(function (w) {
+        return '<div class="week-line"><span>' + esc(w.title) + (w.isNew ? ' · 新人' : '') +
+          '</span><span>' + money(w.amount) + '</span></div>';
+      }).join('');
+      return '<details class="person"><summary>' +
+        '<span class="avatar">' + esc(e.name.slice(0, 1)) + '</span>' +
+        '<span class="pname">' + esc(e.name) + '<small>' +
+        (e.newCount ? '新人 ' + e.newCount + ' 次' : '從未標過新人') + '</small></span>' +
+        '<span class="pweeks">出席 ' + e.count + ' 週</span>' +
+        '<span class="pamount">' + money(e.total) + '</span>' +
+        '<span class="arrow">▶</span>' +
+        '</summary><div class="person-body">' + lines + '</div></details>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------- 備份 ---------- */
+  $('exportBtn').addEventListener('click', function () {
+    var payload = {
+      app: '羽球社分帳小幫手',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      records: records
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '羽球社分帳_' + todayStr() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('備份檔已下載');
+  });
+
+  $('importBtn').addEventListener('click', function () { $('importFile').click(); });
+  $('importFile').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(reader.result);
+        var list = Array.isArray(data) ? data : data.records;
+        if (!Array.isArray(list)) throw new Error('bad format');
+        if (!confirm('即將匯入 ' + list.length + ' 筆紀錄並覆蓋目前的資料，確定嗎？')) return;
+        records = list.map(normalizeRecord);
+        saveRecords();
+        resetForm();
+        renderHistory();
+        renderSummary();
+        switchTab('history');
+        toast('匯入完成');
+      } catch (err) {
+        toast('匯入失敗：檔案格式不對');
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  /* ---------- 啟動 ---------- */
+  dateInput.value = todayStr();
+  renderChips();
+  updatePreview();
+  renderHistory();
+  renderSummary();
+})();
+</script>
+
+
+</body></html>
