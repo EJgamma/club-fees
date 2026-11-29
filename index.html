@@ -140,6 +140,19 @@
 
   /* 試算結果 */
   .result-card{border-color:#cfe4da}
+  .log-card{border-color:#d9d2e8}
+  .log-row{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:11px 12px;border-bottom:1px solid var(--line);font-size:14px;
+  }
+  .log-row:last-child{border-bottom:0}
+  .log-row:hover{background:#faf9fc}
+  .log-date{font-weight:700;color:var(--ink);min-width:86px}
+  .log-tag{font-size:12px;color:var(--muted)}
+  .log-pay{font-weight:700}
+  .log-pay.normal{color:var(--primary-dark)}
+  .log-pay.newbie{color:#c4652f}
+  .log-empty{color:var(--muted);font-size:13px}
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
   @media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
   .stat{background:#f7faf7;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
@@ -305,9 +318,21 @@
       <div class="card result-card">
         <div class="card-head">
           <h2>試算結果</h2>
-          <button class="btn primary" id="saveBtn">儲存這週</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" id="logBtn">計算並記錄</button>
+            <button class="btn primary" id="saveBtn">儲存這週</button>
+          </div>
         </div>
         <div id="preview"></div>
+      </div>
+
+      <div class="card log-card">
+        <div class="card-head">
+          <h2>計算紀錄</h2>
+          <button class="btn link danger" id="clearLogBtn">清除紀錄</button>
+        </div>
+        <div class="help" style="margin-bottom:10px">每按一次「計算並記錄」，就會把今天的日期與老社員／新人各付多少存到這裡，最新的排最上面。關掉網頁再打開也還在。</div>
+        <div id="logList"></div>
       </div>
 
       <details class="rules">
@@ -354,7 +379,9 @@
   'use strict';
 
   var STORAGE_KEY = 'badminton_split_v1';
+  var LOG_KEY = 'badminton_calc_log_v1';
   var records = loadRecords();
+  var calcLog = loadLog();
   var attendees = [];
   var editingId = null;
   var toastTimer;
@@ -369,6 +396,7 @@
   var nameInput = $('nameInput');
   var chipsBox = $('chips');
   var previewBox = $('preview');
+  var logList = $('logList');
 
   function todayStr() {
     var d = new Date();
@@ -415,6 +443,21 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
     } catch (e) {
       toast('儲存失敗，瀏覽器可能關閉了本地儲存');
+    }
+  }
+  function loadLog() {
+    try {
+      var raw = localStorage.getItem(LOG_KEY);
+      if (!raw) return [];
+      var data = JSON.parse(raw);
+      return Array.isArray(data) ? data : [];
+    } catch (e) { return []; }
+  }
+  function saveLog() {
+    try {
+      localStorage.setItem(LOG_KEY, JSON.stringify(calcLog));
+    } catch (e) {
+      toast('紀錄儲存失敗，瀏覽器可能關閉了本地儲存');
     }
   }
 
@@ -587,6 +630,55 @@
     }
     previewBox.innerHTML = html;
   }
+
+  /* ---------- 計算紀錄（獨立清單） ---------- */
+  function renderLog() {
+    if (!calcLog.length) {
+      logList.innerHTML = '<div class="log-empty">還沒有紀錄。按「計算並記錄」就會在這裡留下一筆 🧾</div>';
+      return;
+    }
+    logList.innerHTML = calcLog.map(function (item) {
+      var normal = item.normalPay === null || item.normalPay === undefined ? '—' : money(item.normalPay);
+      var newbie = item.newbiePay === null || item.newbiePay === undefined ? '—' : money(item.newbiePay);
+      return '<div class="log-row">' +
+        '<span class="log-date">' + esc(niceDate(item.date)) + '</span>' +
+        '<span class="log-tag">一般 ' + item.normalCount + ' 人</span>' +
+        '<span class="log-pay normal">' + normal + '</span>' +
+        '<span class="log-tag">新人 ' + item.newbieCount + ' 人</span>' +
+        '<span class="log-pay newbie">' + newbie + '</span>' +
+        '<span class="log-tag">／人 · 共 ' + item.peopleCount + ' 人</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  $('logBtn').addEventListener('click', function () {
+    var f = currentForm();
+    var r = compute(f.fee, f.attendees, f.discount);
+    if (!r) { toast('請先加入出席者再計算'); return; }
+    var normalList = r.people.filter(function (p) { return !p.isNew; });
+    var newbieList = r.people.filter(function (p) { return p.isNew; });
+    calcLog.unshift({
+      date: todayStr(),
+      createdAt: Date.now(),
+      normalCount: normalList.length,
+      newbieCount: newbieList.length,
+      peopleCount: f.attendees.length,
+      normalPay: normalList.length ? normalList[0].amount : null,
+      newbiePay: newbieList.length ? newbieList[0].amount : null
+    });
+    saveLog();
+    renderLog();
+    toast('已記錄這次的計算結果');
+  });
+
+  $('clearLogBtn').addEventListener('click', function () {
+    if (!calcLog.length) return;
+    if (!confirm('確定清除所有計算紀錄嗎？')) return;
+    calcLog = [];
+    saveLog();
+    renderLog();
+    toast('計算紀錄已清除');
+  });
 
   ['input', 'change'].forEach(function (evt) {
     ['dateInput', 'weekLabel', 'venueFee', 'balls', 'discount', 'note'].forEach(function (id) {
@@ -850,6 +942,7 @@
   dateInput.value = todayStr();
   renderChips();
   updatePreview();
+  renderLog();
   renderHistory();
   renderSummary();
 })();
