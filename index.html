@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head>
+<html lang="zh-Hant">
+<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>羽球社分帳小幫手</title>
@@ -233,7 +234,7 @@
     <div class="top-actions">
       <button class="btn ghost" id="exportBtn">匯出備份</button>
       <button class="btn ghost" id="importBtn">匯入備份</button>
-      <input type="file" id="importFile" accept="application/json,.json" hidden="">
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
     </div>
   </header>
 
@@ -246,7 +247,7 @@
   <main>
     <!-- 新增本週 -->
     <section class="panel active" id="tab-new">
-      <div id="editBanner" class="edit-banner" hidden="">
+      <div id="editBanner" class="edit-banner" hidden>
         <span>目前正在編輯：<strong id="editTitle"></strong></span>
         <button class="btn link" id="cancelEditBtn">取消編輯</button>
       </div>
@@ -306,7 +307,7 @@
           <h2>試算結果</h2>
           <button class="btn primary" id="saveBtn">儲存這週</button>
         </div>
-        <div id="preview"><div class="empty-state">加入出席者後，這裡會自動顯示每個人要付多少 🧮</div></div>
+        <div id="preview"></div>
       </div>
 
       <details class="rules">
@@ -328,7 +329,7 @@
           <div class="spacer"></div>
           <button class="btn link danger" id="clearAllBtn">清空全部資料</button>
         </div>
-        <div id="historyList"><div class="empty-state">還沒有紀錄，去「新增本週」填第一筆吧 🏸</div></div>
+        <div id="historyList"></div>
       </div>
     </section>
 
@@ -339,14 +340,14 @@
           <h2>每人累計</h2>
           <span class="pill neutral" id="summaryPeople">0 人</span>
         </div>
-        <div id="summaryList"><div class="empty-state">存了紀錄之後，這裡會自動統計每個人總共付了多少 💰</div></div>
+        <div id="summaryList"></div>
       </div>
     </section>
   </main>
 
   <footer>資料只存在這台電腦的瀏覽器裡 · 記得偶爾按「匯出備份」儲存一份 🏸</footer>
 </div>
-<div class="toast" id="toast" role="status" aria-live="polite">備份檔已下載</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function () {
@@ -853,6 +854,5 @@
   renderSummary();
 })();
 </script>
-
-
-</body></html>
+</body>
+</html>
